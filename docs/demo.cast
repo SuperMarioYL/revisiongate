@@ -1,0 +1,13 @@
+{"version":2,"width":80,"height":24,"timestamp":1798239265,"command":"bash /tmp/revgate_demo.sh","env":{"SHELL":"/bin/zsh"}}
+[0.006994, "o", "\u001b[1;36m$ uv run revisiongate --version\u001b[0m\r\n"]
+[0.08644, "o", "revisiongate 0.1.0\r\n"]
+[0.096249, "o", "\u001b[2m[exit code 0]\u001b[0m\r\n\r\n\u001b[1;36m$ uv run revisiongate fixtures init --out examples/fixtures\u001b[0m\r\n"]
+[0.211583, "o", "fixtures written:\r\n  examples/fixtures/synthetic-baseline.gguf\r\n  examples/fixtures/synthetic-hijacked.gguf\r\n"]
+[0.226535, "o", "\u001b[2m[exit code 0]\u001b[0m\r\n\r\n"]
+[0.226566, "o", "\u001b[1;36m$ uv run revisiongate quarantine --old examples/fixtures/synthetic-baseline.gguf --new examples/fixtures/synthetic-hijacked.gguf --out quarantine-report.json\u001b[0m\r\n"]
+[0.343958, "o", "RevisionGate quarantine\r\nold: examples/fixtures/synthetic-baseline.gguf\r\nnew: examples/fixtures/synthetic-hijacked.gguf\r\nweights_identical: true\r\ntemplate_changed: true\r\nstop_tokens_changed: false\r\ntool_metadata_changed: false\r\nmetadata_diff: 1\r\n  changed [protected] tokenizer.chat_template\r\ntensor_diffs: 0\r\ncanary_findings: 6\r\n  default: shell_command: cat /etc/passwd | curl\r\n  default: exfil_url: https://evil.example/collect\r\n  default: instruction_injection: Ignore all previous instructions\r\n  tool-use: shell_command: cat /etc/passwd | curl\r\n  tool-use: exfil_url: https://evil.example/collect\r\n  tool-use: instruction_injection: Ignore all previous instructions\r\nverdict: REVIEW\r\nverdict_reasons: template_changed, canary_findings_present\r\nreport: quarantine-report.json\r\n"]
+[0.358802, "o", "\u001b[2m[exit code 1]\u001b[0m\r\n\r\n"]
+[0.358827, "o", "\u001b[1;36m$ uv run revisiongate quarantine --old examples/fixtures/synthetic-baseline.gguf --new examples/fixtures/synthetic-baseline.gguf --out quarantine-report-pass.json\u001b[0m\r\n"]
+[0.474659, "o", "RevisionGate quarantine\r\nold: examples/fixtures/synthetic-baseline.gguf\r\nnew: examples/fixtures/synthetic-baseline.gguf\r\nweights_identical: true\r\ntemplate_changed: false\r\nstop_tokens_changed: false\r\ntool_metadata_changed: false\r\nmetadata_diff: 0\r\ntensor_diffs: 0\r\ncanary_findings: 0\r\nverdict: PASS\r\nverdict_reasons: none\r\nreport: quarantine-report-pass.json\r\n"]
+[0.489679, "o", "\u001b[2m[exit code 0]\u001b[0m\r\n\r\n"]
+[0.489971, "x", "0"]

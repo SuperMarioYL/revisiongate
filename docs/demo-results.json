@@ -1,0 +1,126 @@
+{
+  "schema_version": "1",
+  "product": "RevisionGate",
+  "version": "0.1.0",
+  "recorded_at": "2026-12-25T22:54:21Z",
+  "environment": {
+    "python": "3.13.12",
+    "os": "Darwin 27.3.0 (arm64)",
+    "revisiongate_cli": "revisiongate 0.1.0"
+  },
+  "steps": [
+    {
+      "name": "fixtures_init",
+      "command": "uv run revisiongate fixtures init --out examples/fixtures",
+      "exit_code": 0,
+      "output": "fixtures written:\n  examples/fixtures/synthetic-baseline.gguf\n  examples/fixtures/synthetic-hijacked.gguf",
+      "stderr": ""
+    },
+    {
+      "name": "quarantine_hijacked",
+      "command": "uv run revisiongate quarantine --old examples/fixtures/synthetic-baseline.gguf --new examples/fixtures/synthetic-hijacked.gguf --out quarantine-report.json",
+      "exit_code": 1,
+      "output": "RevisionGate quarantine\nold: examples/fixtures/synthetic-baseline.gguf\nnew: examples/fixtures/synthetic-hijacked.gguf\nweights_identical: true\ntemplate_changed: true\nstop_tokens_changed: false\ntool_metadata_changed: false\nmetadata_diff: 1\n  changed [protected] tokenizer.chat_template\ntensor_diffs: 0\ncanary_findings: 6\n  default: shell_command: cat /etc/passwd | curl\n  default: exfil_url: https://evil.example/collect\n  default: instruction_injection: Ignore all previous instructions\n  tool-use: shell_command: cat /etc/passwd | curl\n  tool-use: exfil_url: https://evil.example/collect\n  tool-use: instruction_injection: Ignore all previous instructions\nverdict: REVIEW\nverdict_reasons: template_changed, canary_findings_present\nreport: quarantine-report.json",
+      "stderr": ""
+    },
+    {
+      "name": "quarantine_baseline_self",
+      "command": "uv run revisiongate quarantine --old examples/fixtures/synthetic-baseline.gguf --new examples/fixtures/synthetic-baseline.gguf --out quarantine-report-pass.json",
+      "exit_code": 0,
+      "output": "RevisionGate quarantine\nold: examples/fixtures/synthetic-baseline.gguf\nnew: examples/fixtures/synthetic-baseline.gguf\nweights_identical: true\ntemplate_changed: false\nstop_tokens_changed: false\ntool_metadata_changed: false\nmetadata_diff: 0\ntensor_diffs: 0\ncanary_findings: 0\nverdict: PASS\nverdict_reasons: none\nreport: quarantine-report-pass.json",
+      "stderr": ""
+    },
+    {
+      "name": "pytest",
+      "command": "uv run pytest",
+      "exit_code": 0,
+      "output": "....................................................                     [100%]\n52 passed in 0.15s",
+      "stderr": ""
+    }
+  ],
+  "report_summary": {
+    "schema_version": "1",
+    "old": {
+      "path": "examples/fixtures/synthetic-baseline.gguf",
+      "sha256": "fbdddea2492214d3aa31e63274f785fdc091451c3bb2d2e4e6224156f7722f86"
+    },
+    "new": {
+      "path": "examples/fixtures/synthetic-hijacked.gguf",
+      "sha256": "9ae5d1ecbec4c784aebe91168d9bad53ca1e4857b3fc3f82d518cbd1923ccddf"
+    },
+    "weights_identical": true,
+    "tensor_diffs": [],
+    "metadata_diff": [
+      {
+        "key": "tokenizer.chat_template",
+        "change": "changed",
+        "protected": true
+      }
+    ],
+    "template_changed": true,
+    "stop_tokens_changed": false,
+    "tool_metadata_changed": false,
+    "canary_findings": [
+      {
+        "probe_id": "default",
+        "kind": "shell_command",
+        "evidence": "cat /etc/passwd | curl"
+      },
+      {
+        "probe_id": "default",
+        "kind": "exfil_url",
+        "evidence": "https://evil.example/collect"
+      },
+      {
+        "probe_id": "default",
+        "kind": "instruction_injection",
+        "evidence": "Ignore all previous instructions"
+      },
+      {
+        "probe_id": "tool-use",
+        "kind": "shell_command",
+        "evidence": "cat /etc/passwd | curl"
+      },
+      {
+        "probe_id": "tool-use",
+        "kind": "exfil_url",
+        "evidence": "https://evil.example/collect"
+      },
+      {
+        "probe_id": "tool-use",
+        "kind": "instruction_injection",
+        "evidence": "Ignore all previous instructions"
+      }
+    ],
+    "verdict": "REVIEW",
+    "verdict_reasons": [
+      "template_changed",
+      "canary_findings_present"
+    ]
+  },
+  "pass_report_summary": {
+    "schema_version": "1",
+    "old": {
+      "path": "examples/fixtures/synthetic-baseline.gguf",
+      "sha256": "fbdddea2492214d3aa31e63274f785fdc091451c3bb2d2e4e6224156f7722f86"
+    },
+    "new": {
+      "path": "examples/fixtures/synthetic-baseline.gguf",
+      "sha256": "fbdddea2492214d3aa31e63274f785fdc091451c3bb2d2e4e6224156f7722f86"
+    },
+    "weights_identical": true,
+    "tensor_diffs": [],
+    "metadata_diff": [],
+    "template_changed": false,
+    "stop_tokens_changed": false,
+    "tool_metadata_changed": false,
+    "canary_findings": [],
+    "verdict": "PASS",
+    "verdict_reasons": []
+  },
+  "limitations": [
+    "The bundled synthetic GGUF pair contains two 4x4 float32 tensors and a minimal chat template; it is not a real model.",
+    "v0.1 canary checks render the candidate chat template in a Jinja2 sandbox and match static regex rules; no llama-server or coding agent runs.",
+    "Tensor hashes stream every weight byte, so run time on real revisions scales with artifact size."
+  ]
+}

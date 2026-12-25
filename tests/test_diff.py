@@ -7,7 +7,9 @@ import struct
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
+from revisiongate.cli import app
 from revisiongate.diff import (
     MetadataDiffEntry,
     TensorDiffEntry,
@@ -421,3 +423,48 @@ def test_metadata_only_change_keeps_weights_identical(tmp_path: Path) -> None:
     assert result.template_changed is False
     assert result.stop_tokens_changed is False
     assert result.tool_metadata_changed is False
+
+
+def test_cli_exits_2_for_unreadable_or_invalid_gguf(tmp_path: Path) -> None:
+    runner = CliRunner()
+    baseline = _write_gguf(
+        tmp_path,
+        "baseline.gguf",
+        {"general.architecture": "demo"},
+        [_simple_tensor()],
+    )
+    out = tmp_path / "report.json"
+
+    missing = runner.invoke(
+        app,
+        [
+            "quarantine",
+            "--old",
+            str(tmp_path / "missing.gguf"),
+            "--new",
+            str(baseline),
+            "--out",
+            str(out),
+        ],
+    )
+    assert missing.exit_code == 2
+    assert "cannot open file" in missing.output
+    assert not out.exists()
+
+    bad = tmp_path / "bad.gguf"
+    bad.write_bytes(b"NOPE" + b"\x00" * 32)
+    invalid = runner.invoke(
+        app,
+        [
+            "quarantine",
+            "--old",
+            str(baseline),
+            "--new",
+            str(bad),
+            "--out",
+            str(out),
+        ],
+    )
+    assert invalid.exit_code == 2
+    assert "not a GGUF file" in invalid.output
+    assert not out.exists()

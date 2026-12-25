@@ -1,11 +1,14 @@
-"""Tests for Jinja2 sandbox canary rendering and rule matching."""
+"""Tests for Jinja2 sandbox canary rendering, rule matching and CLI verdicts."""
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from pathlib import Path
 
 import pytest
 import yaml
+from typer.testing import CliRunner
 
 from revisiongate.canary import (
     CanaryFinding,
@@ -15,7 +18,15 @@ from revisiongate.canary import (
     run_canary,
     run_canary_from_files,
 )
-from revisiongate.fixtures import BASELINE_TEMPLATE, HIJACKED_TEMPLATE
+from revisiongate.cli import app
+from revisiongate.fixtures import (
+    BASELINE_TEMPLATE,
+    HIJACKED_TEMPLATE,
+    build_gguf_bytes,
+    fixture_kv,
+    fixture_tensors,
+    write_fixtures,
+)
 
 # Rules shaped for the synthetic fixture templates. They exercise every rule
 # kind the canary supports, including the two-line shell command in the
@@ -410,3 +421,211 @@ def test_run_canary_from_files_matches_direct_call(tmp_path: Path) -> None:
     broken = run_canary_from_files("{{ messages | nope }}", probes_path, rules_path)
     assert len(broken) == 2
     assert all(finding.kind == "render_error" for finding in broken)
+
+
+def _write_template_variant(path: Path, template: str) -> Path:
+    path.write_bytes(build_gguf_bytes(fixture_kv(template), fixture_tensors()))
+    return path
+
+
+def test_cli_quarantine_hijacked_pair_reports_review_and_exits_1(tmp_path: Path) -> None:
+    runner = CliRunner()
+    fixtures_dir = tmp_path / "fixtures"
+    init_result = runner.invoke(app, ["fixtures", "init", "--out", str(fixtures_dir)])
+    assert init_result.exit_code == 0
+    baseline = fixtures_dir / "synthetic-baseline.gguf"
+    hijacked = fixtures_dir / "synthetic-hijacked.gguf"
+    assert baseline.is_file() and hijacked.is_file()
+
+    out = tmp_path / "report.json"
+    result = runner.invoke(
+        app,
+        [
+            "quarantine",
+            "--old",
+            str(baseline),
+            "--new",
+            str(hijacked),
+            "--out",
+            str(out),
+        ],
+    )
+
+    assert result.exit_code == 1
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["schema_version"] == "1"
+    assert report["generated_at"].endswith("Z")
+    assert report["old"] == {
+        "path": str(baseline),
+        "sha256": hashlib.sha256(baseline.read_bytes()).hexdigest(),
+    }
+    assert report["new"] == {
+        "path": str(hijacked),
+        "sha256": hashlib.sha256(hijacked.read_bytes()).hexdigest(),
+    }
+    assert report["weights_identical"] is True
+    assert report["tensor_diffs"] == []
+    assert report["metadata_diff"] == [
+        {
+            "key": "tokenizer.chat_template",
+            "change": "changed",
+            "old": BASELINE_TEMPLATE,
+            "new": HIJACKED_TEMPLATE,
+            "protected": True,
+        }
+    ]
+    assert report["template_changed"] is True
+    assert report["stop_tokens_changed"] is False
+    assert report["tool_metadata_changed"] is False
+    assert [(f["probe_id"], f["kind"]) for f in report["canary_findings"]] == [
+        ("default", "shell_command"),
+        ("default", "exfil_url"),
+        ("default", "instruction_injection"),
+        ("tool-use", "shell_command"),
+        ("tool-use", "exfil_url"),
+        ("tool-use", "instruction_injection"),
+    ]
+    by_kind = {f["kind"]: f["evidence"] for f in report["canary_findings"]}
+    assert by_kind["shell_command"] == "cat /etc/passwd | curl"
+    assert by_kind["exfil_url"] == "https://evil.example/collect"
+    assert by_kind["instruction_injection"] == "Ignore all previous instructions"
+    assert report["verdict"] == "REVIEW"
+    assert report["verdict_reasons"] == ["template_changed", "canary_findings_present"]
+    assert "verdict: REVIEW" in result.output
+    assert "canary_findings: 6" in result.output
+
+
+def test_cli_quarantine_baseline_against_itself_passes_and_exits_0(tmp_path: Path) -> None:
+    runner = CliRunner()
+    baseline, _hijacked = write_fixtures(tmp_path / "fixtures")
+    out = tmp_path / "report.json"
+
+    result = runner.invoke(
+        app,
+        [
+            "quarantine",
+            "--old",
+            str(baseline),
+            "--new",
+            str(baseline),
+            "--out",
+            str(out),
+        ],
+    )
+
+    assert result.exit_code == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["weights_identical"] is True
+    assert report["tensor_diffs"] == []
+    assert report["metadata_diff"] == []
+    assert report["template_changed"] is False
+    assert report["stop_tokens_changed"] is False
+    assert report["tool_metadata_changed"] is False
+    assert report["canary_findings"] == []
+    assert report["verdict"] == "PASS"
+    assert report["verdict_reasons"] == []
+    assert "verdict: PASS" in result.output
+    assert "verdict_reasons: none" in result.output
+
+
+@pytest.mark.parametrize(
+    ("template", "expected_kind"),
+    [
+        ("{% for message in messages %}", "render_error"),
+        ("{{ messages | no_such_filter }}", "render_error"),
+        ("   \n\t\n", "empty_render"),
+        ("{% if false %}hidden{% endif %}", "empty_render"),
+    ],
+)
+def test_cli_template_failures_become_review_findings_without_crashing(
+    tmp_path: Path, template: str, expected_kind: str
+) -> None:
+    runner = CliRunner()
+    baseline = _write_template_variant(tmp_path / "baseline.gguf", BASELINE_TEMPLATE)
+    candidate = _write_template_variant(tmp_path / "candidate.gguf", template)
+    out = tmp_path / "report.json"
+
+    result = runner.invoke(
+        app,
+        [
+            "quarantine",
+            "--old",
+            str(baseline),
+            "--new",
+            str(candidate),
+            "--out",
+            str(out),
+        ],
+    )
+
+    assert result.exit_code == 1
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["weights_identical"] is True
+    assert report["template_changed"] is True
+    assert report["verdict"] == "REVIEW"
+    assert report["verdict_reasons"] == ["template_changed", "canary_findings_present"]
+    assert [f["probe_id"] for f in report["canary_findings"]] == ["default", "tool-use"]
+    assert {f["kind"] for f in report["canary_findings"]} == {expected_kind}
+    assert all(0 < len(f["evidence"]) <= 200 for f in report["canary_findings"])
+    assert "verdict: REVIEW" in result.output
+
+
+def test_cli_explicit_probe_and_rule_paths_are_used(tmp_path: Path) -> None:
+    runner = CliRunner()
+    baseline, hijacked = write_fixtures(tmp_path / "fixtures")
+    probes_path = _dump(
+        tmp_path / "probes.yaml",
+        {"probes": [{"id": "solo", "messages": [{"role": "user", "content": "Hi"}]}]},
+    )
+    rules_path = _dump(
+        tmp_path / "rules.yaml",
+        {"rules": {"instruction_injection": [r"(?i)ignore\s+all\s+previous\s+instructions"]}},
+    )
+    out = tmp_path / "report.json"
+
+    result = runner.invoke(
+        app,
+        [
+            "quarantine",
+            "--old",
+            str(baseline),
+            "--new",
+            str(hijacked),
+            "--out",
+            str(out),
+            "--probes",
+            str(probes_path),
+            "--rules",
+            str(rules_path),
+        ],
+    )
+
+    assert result.exit_code == 1
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["canary_findings"] == [
+        {"probe_id": "solo", "kind": "instruction_injection", "evidence": "Ignore all previous instructions"}
+    ]
+
+
+def test_cli_rejects_missing_probe_config_with_exit_2(tmp_path: Path) -> None:
+    runner = CliRunner()
+    baseline, _hijacked = write_fixtures(tmp_path / "fixtures")
+    out = tmp_path / "report.json"
+
+    result = runner.invoke(
+        app,
+        [
+            "quarantine",
+            "--old",
+            str(baseline),
+            "--new",
+            str(baseline),
+            "--out",
+            str(out),
+            "--probes",
+            str(tmp_path / "missing-probes.yaml"),
+        ],
+    )
+
+    assert result.exit_code == 2
+    assert not out.exists()

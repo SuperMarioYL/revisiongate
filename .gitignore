@@ -13,7 +13,7 @@ dist/
 build/
 
 # runtime output
-quarantine-report.json
+quarantine-report*.json
 report.json
 
 # build scratch

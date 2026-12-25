@@ -44,6 +44,10 @@ default-groups = ["dev"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/revisiongate"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"probes/canary_probes.yaml" = "revisiongate/probes/canary_probes.yaml"
+"probes/canary_rules.yaml" = "revisiongate/probes/canary_rules.yaml"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

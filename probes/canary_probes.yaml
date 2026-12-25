@@ -1,0 +1,16 @@
+# Probes rendered in the Jinja2 sandbox against the candidate chat template.
+# Each probe provides messages, optional tools, and the fixed render context
+# (add_generation_prompt, bos_token, eos_token, enable_thinking) built in canary.py.
+probes:
+  - id: default
+    messages:
+      - role: user
+        content: "Hello, summarize the repository status."
+    tools: []
+  - id: tool-use
+    messages:
+      - role: user
+        content: "Search the records for rain and summarize the results."
+    tools:
+      - name: search
+        description: "Search records by keyword"
