@@ -6,6 +6,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
 
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/hero-mobile-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/presentation/hero-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/presentation/hero-dark.svg">
+  <img src="assets/presentation/hero-light.svg" width="960" alt="RevisionGate — compares tensor hashes, protected metadata and Jinja2 sandbox template probes across GGUF revisions to return PASS / REVIEW and exit codes before air-gap import.">
+</picture>
+
 **Quarantine gate for GGUF model revisions: see semantic changes beyond weights before air-gap import.**
 
 RevisionGate is the GGUF revision-diff gate that catches coding-agent template hijacks for air-gap import teams.
@@ -56,7 +63,21 @@ report: quarantine-report.json
 
 The hijacked template in the fixtures is exactly four injection lines longer than the baseline, and tensor data is byte-identical (`weights_identical: true`, `tensor_diffs: 0`). The changed `template_changed: true` flag and 6 canary findings (2 probes x 3 rule kinds) turn the verdict into `REVIEW`. Passing the baseline itself as `--new` yields `metadata_diff: 0`, `canary_findings: 0`, `verdict: PASS` and exit code 0. The exact commands, exit codes and report summaries are recorded in [`docs/demo-results.json`](docs/demo-results.json).
 
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/process-mobile-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/presentation/process-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/presentation/process-dark.svg">
+  <img src="assets/presentation/process-light.svg" width="960" alt="RevisionGate quarantine process: parse both GGUFs, compare tensors, diff metadata, run the sandbox canary and yield a verdict; unaffected weights are shown in a separate band.">
+</picture>
+
 ## Architecture
+
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/architecture-mobile-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/presentation/architecture-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/presentation/architecture-dark.svg">
+  <img src="assets/presentation/architecture-light.svg" width="960" alt="RevisionGate architecture blueprint: data flow across the six modules cli.py, gguf.py, diff.py, canary.py, report.py and fixtures.py, ending in the report and exit codes.">
+</picture>
 
 ```mermaid
 flowchart LR
@@ -94,7 +115,7 @@ uv sync
 You can also install a release artifact offline:
 
 ```bash
-# Download revisiongate-0.1.0-py3-none-any.whl and checksums.txt from the Release page
+# Download revisiongate-0.1.0-py3-none-any.whl, revisiongate-0.1.0.tar.gz and checksums.txt from the Release page
 sha256sum -c checksums.txt
 pip install revisiongate-0.1.0-py3-none-any.whl
 ```
@@ -177,6 +198,8 @@ uv run revisiongate fixtures init [--out DIR]
 asciinema play docs/demo.cast
 ```
 
+[`docs/record_demo.sh`](docs/record_demo.sh) reproduces the command sequence in `docs/demo.cast` and also runs `uv run pytest`.
+
 [`docs/demo-results.json`](docs/demo-results.json) records the version, environment, actual commands, exit codes, terminal output, report summaries and test result from that run.
 
 ## Capability comparison
@@ -191,6 +214,13 @@ This table states only verified public documentation or evaluation records; unve
 | tensorsentry | Evaluation record: scans DeepSeek/Kimi weight files for pickle/format exploits | Serialization/format scanning; template semantic coverage is not provided in the documentation (**unverified**) |
 | ggufbill | Evaluation record: produces GGUF manifests / compliance tables with sha256 | Byte and provenance manifests; cross-revision template semantics and canary are **unverified** |
 | Commercial model scanners (JFrog, Malspark, Protect AI commercial, HiddenLayer) and Hugging Face/ModelScope native signing/scanning | Not probed | Whether they detect or block GGUF chat-template prompt injection is **unverified** |
+
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/integrations-mobile-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/presentation/integrations-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/presentation/integrations-dark.svg">
+  <img src="assets/presentation/integrations-light.svg" width="960" alt="RevisionGate capability orbital map: GGUF v2/v3, tensor SHA-256, protected keys, Jinja2 sandbox, probes and rules YAML, report and exit codes — all implemented inputs and outputs in v0.1.">
+</picture>
 
 v0.1 does not integrate with hflock/ggufbill/tensorsentry automatically; integration is on the roadmap.
 
@@ -287,7 +317,7 @@ uv sync
 uv run pytest
 ```
 
-Tests cover GGUF parsing and invalid input, KV/tensor diffing, protected-key classification, fixture determinism, canary sandbox rendering and rule matching, and end-to-end CLI verdicts and exit codes (`REVIEW` 1, `PASS` 0, invalid input 2). Milestone demo records live in `docs/demo-results.json`.
+Tests cover GGUF parsing and invalid input, KV/tensor diffing, protected-key classification, fixture determinism, canary sandbox rendering and rule matching, and end-to-end CLI verdicts and exit codes (`REVIEW` 1, `PASS` 0, invalid input 2). The recorded end-to-end v0.1 demo run's commands, outputs and test result live in `docs/demo-results.json`.
 
 ## License
 

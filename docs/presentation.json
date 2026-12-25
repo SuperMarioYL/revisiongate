@@ -1,0 +1,106 @@
+{
+  "name": "RevisionGate",
+  "eyebrow": "GGUF REVISION QUARANTINE",
+  "tagline": "Catch chat-template hijacks in GGUF revisions before air-gap import.",
+  "advantage": "Weights can match byte for byte while the template changes.",
+  "meta": "v0.1 · GGUF v2/v3 · PASS / REVIEW · exit 0 / 1 / 2",
+  "architecture": {
+    "title": "Six modules, one quarantine path",
+    "subtitle": "Real modules under src/revisiongate; lines show data handed between them.",
+    "modules": {
+      "fixtures": {
+        "title": "fixtures.py",
+        "detail": "Deterministic synthetic GGUF pair for the demo"
+      },
+      "gguf": {
+        "title": "gguf.py",
+        "detail": "GGUF v2/v3 KV, tensor info, streamed tensor SHA-256"
+      },
+      "diff": {
+        "title": "diff.py",
+        "detail": "KV diff, protected-key flags, tensor comparison"
+      },
+      "canary": {
+        "title": "canary.py",
+        "detail": "Jinja2 sandbox render, probes + rules YAML, 4 rule kinds"
+      },
+      "report": {
+        "title": "report.py",
+        "detail": "Deterministic verdict, JSON report, terminal summary"
+      },
+      "cli": {
+        "title": "cli.py",
+        "detail": "typer entry · quarantine + fixtures init · orchestrates all modules"
+      }
+    },
+    "output": {
+      "title": "quarantine-report.json",
+      "detail": "exit 0 / 1 / 2"
+    }
+  },
+  "process": {
+    "title": "Quarantine a candidate revision",
+    "subtitle": "Ordered stages; unchanged weight bytes stay visible and never raise REVIEW on their own.",
+    "steps": [
+      {
+        "title": "Parse both revisions",
+        "detail": "KV metadata, tensor info, whole-file and streamed tensor SHA-256"
+      },
+      {
+        "title": "Compare tensor data",
+        "detail": "Same tensor names, dims, ggml_type and data hashes; weights_identical stays true"
+      },
+      {
+        "title": "Diff KV metadata",
+        "detail": "Flag chat_template, stop_tokens and tool keys as protected"
+      },
+      {
+        "title": "Run sandbox canary",
+        "detail": "Render candidate template; probes with 4 static rule kinds"
+      }
+    ],
+    "unaffected": {
+      "title": "UNAFFECTED WEIGHTS",
+      "value": "weights_identical: true · tensor_diffs: 0",
+      "detail": "Unchanged tensor bytes remain visible; template, stop-token or tool metadata changes decide REVIEW."
+    },
+    "outcomes": [
+      "Fixtures: template_changed + 6 findings → REVIEW, exit 1",
+      "Baseline vs itself: 0 findings → PASS, exit 0",
+      "Invalid GGUF or bad probe/rule config → exit 2"
+    ]
+  },
+  "integrations": {
+    "title": "Implemented inputs, checks and outputs",
+    "subtitle": "Everything the v0.1 CLI reads, checks and returns; mirror/manifest integrations remain roadmap.",
+    "core": "RevisionGate",
+    "core_sub": "v0.1 core",
+    "items": [
+      {
+        "title": "GGUF v2 / v3",
+        "detail": "Only model format supported in v0.1"
+      },
+      {
+        "title": "Tensor SHA-256",
+        "detail": "1 MiB streaming chunks per tensor data"
+      },
+      {
+        "title": "Protected keys",
+        "detail": "chat_template, stop_tokens, tool metadata"
+      },
+      {
+        "title": "Jinja2 sandbox",
+        "detail": "SandboxedEnvironment render per probe"
+      },
+      {
+        "title": "Probes + rules YAML",
+        "detail": "2 shipped probes, 4 rule kinds"
+      },
+      {
+        "title": "Report + exit codes",
+        "detail": "schema 1 JSON; PASS 0, REVIEW 1, invalid 2"
+      }
+    ],
+    "note": "v0.1 scope: single process, no network request, no automatic import blocking."
+  }
+}

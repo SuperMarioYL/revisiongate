@@ -6,6 +6,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
 
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/hero-mobile-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/presentation/hero-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/presentation/hero-dark.svg">
+  <img src="assets/presentation/hero-light.svg" width="960" alt="RevisionGate — 在气隙导入前比对相邻 GGUF revision 的权重哈希、受保护元数据与 Jinja2 沙箱模板探针，给出 PASS / REVIEW 与退出码。">
+</picture>
+
 **模型修订检疫闸：在气隙导入前，看见 GGUF revision 里权重之外的语义改动。**
 
 RevisionGate 是面向气隙导入团队的 GGUF 修订差分闸，拦下编码代理的模板劫持改动。
@@ -56,7 +63,21 @@ report: quarantine-report.json
 
 样例里的 hijacked 模板比 baseline 恰好多出四行注入指令，张量数据逐字节相同（`weights_identical: true`、`tensor_diffs: 0`），但 `template_changed: true` 与 6 条 canary 命中（2 个探针 × 3 类规则）把结论定为 `REVIEW`。把 `--new` 换成 baseline 自身时，输出 `metadata_diff: 0`、`canary_findings: 0`、`verdict: PASS`，退出码 0。完整命令、退出码与报告摘要记录在 [`docs/demo-results.json`](docs/demo-results.json)。
 
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/process-mobile-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/presentation/process-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/presentation/process-dark.svg">
+  <img src="assets/presentation/process-light.svg" width="960" alt="RevisionGate 检疫流程：解析两个 GGUF、比对张量、差分元数据、运行沙箱 canary 并给出 verdict；未变的权重以独立横带标出。">
+</picture>
+
 ## 架构
+
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/architecture-mobile-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/presentation/architecture-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/presentation/architecture-dark.svg">
+  <img src="assets/presentation/architecture-light.svg" width="960" alt="RevisionGate 架构蓝图：cli.py、gguf.py、diff.py、canary.py、report.py 与 fixtures.py 六个模块的数据流与输出报告。">
+</picture>
 
 ```mermaid
 flowchart LR
@@ -94,7 +115,7 @@ uv sync
 也可以从 Release 下载构建产物离线安装：
 
 ```bash
-# 从 Release 下载 revisiongate-0.1.0-py3-none-any.whl 与 checksums.txt
+# 从 Release 下载 revisiongate-0.1.0-py3-none-any.whl、revisiongate-0.1.0.tar.gz 与 checksums.txt
 sha256sum -c checksums.txt
 pip install revisiongate-0.1.0-py3-none-any.whl
 ```
@@ -177,6 +198,8 @@ uv run revisiongate fixtures init [--out DIR]
 asciinema play docs/demo.cast
 ```
 
+[`docs/record_demo.sh`](docs/record_demo.sh) 可复现 `docs/demo.cast` 中的命令序列，并附带 `uv run pytest`。
+
 [`docs/demo-results.json`](docs/demo-results.json) 保存了同一次运行的版本、环境、实际命令、退出码、终端输出、报告摘要与测试结果。
 
 ## 能力对比
@@ -191,6 +214,13 @@ asciinema play docs/demo.cast
 | tensorsentry | 评估记录：扫描 DeepSeek/Kimi 权重文件中的 pickle/格式漏洞 | 序列化/格式扫描；模板语义覆盖未在文档中提供（**未验证**） |
 | ggufbill | 评估记录：生成 GGUF 清单/等保表，带 sha256 | 字节与来源清单；跨 revision 的模板语义与 canary **未验证** |
 | 商业模型扫描器（JFrog、Malspark、Protect AI 商业版、HiddenLayer）与 Hugging Face/ModelScope 原生签名/扫描 | 未探测 | 是否已检测或阻断 GGUF chat-template prompt injection **未验证** |
+
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/integrations-mobile-dark.svg">
+  <source media="(max-width: 640px)" srcset="assets/presentation/integrations-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/presentation/integrations-dark.svg">
+  <img src="assets/presentation/integrations-light.svg" width="960" alt="RevisionGate 能力轨道图：GGUF v2/v3、张量 SHA-256、受保护键、Jinja2 沙箱、探针与规则 YAML、报告与退出码，均为 v0.1 已实现的输入与输出。">
+</picture>
 
 v0.1 不与 hflock/ggufbill/tensorsentry 自动集成；集成在路线图里。
 
@@ -287,7 +317,7 @@ uv sync
 uv run pytest
 ```
 
-测试覆盖 GGUF 解析与非法输入、KV/张量差分、受保护键分类、fixtures 确定性、canary 沙箱渲染与规则匹配，以及 CLI 端到端 verdict 与退出码（`REVIEW` 1、`PASS` 0、非法输入 2）。每个里程碑的演示记录在 `docs/demo-results.json`。
+测试覆盖 GGUF 解析与非法输入、KV/张量差分、受保护键分类、fixtures 确定性、canary 沙箱渲染与规则匹配，以及 CLI 端到端 verdict 与退出码（`REVIEW` 1、`PASS` 0、非法输入 2）。本次 v0.1 端到端演示运行的命令、输出与测试结果记录在 `docs/demo-results.json`。
 
 ## 许可
 

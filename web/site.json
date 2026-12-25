@@ -1,0 +1,307 @@
+{
+  "schema": 3,
+  "name": "RevisionGate",
+  "github": "https://github.com/SuperMarioYL/revisiongate",
+  "palette": "auto",
+  "lang": {
+    "primary": "zh",
+    "toggle": true
+  },
+  "meta": {
+    "visual_profile": "neon-particle",
+    "demo_source": "docs/demo-results.json",
+    "implementation_version": "0.1.0"
+  },
+  "hero": {
+    "eyebrow": {
+      "zh": "GGUF 修订检疫闸",
+      "en": "GGUF REVISION QUARANTINE"
+    },
+    "headline": {
+      "zh": "权重没变，\n模板已经变了。",
+      "en": "The weights match.\nThe template changed."
+    },
+    "sub": {
+      "zh": "RevisionGate 比对相邻 GGUF revision 的权重哈希与 KV 元数据，用 Jinja2 沙箱探针检查 chat template，在气隙导入前给出确定性的 PASS / REVIEW 与退出码。",
+      "en": "RevisionGate compares tensor hashes and KV metadata across adjacent GGUF revisions, runs Jinja2 sandbox probes over the chat template, and returns a deterministic PASS / REVIEW verdict with exit codes before air-gap import."
+    },
+    "href": "#quickstart",
+    "cta": {
+      "zh": "运行样例",
+      "en": "Run the demo"
+    },
+    "ctaGithub": {
+      "zh": "查看源码",
+      "en": "View source"
+    }
+  },
+  "scene": {
+    "kind": "neon-graph",
+    "fallback": "/assets/presentation/scene-dark.svg",
+    "fallbackLight": "/assets/presentation/scene-light.svg",
+    "caption": {
+      "zh": "在气隙导入前，看见权重之外的语义改动",
+      "en": "See semantic changes beyond weights before air-gap import."
+    }
+  },
+  "advantages": [
+    {
+      "title": {
+        "zh": "看见权重之外的改动",
+        "en": "See beyond weight bytes"
+      },
+      "body": {
+        "zh": "字节哈希匹配不代表语义不变：新 revision 可以保持全部张量不变，只改内嵌 chat template、stop tokens 或工具元数据。",
+        "en": "Matching byte hashes do not mean unchanged semantics: a revision can keep every tensor and edit the embedded chat template, stop tokens or tool metadata."
+      }
+    },
+    {
+      "title": {
+        "zh": "受保护元数据单独标记",
+        "en": "Flag protected metadata"
+      },
+      "body": {
+        "zh": "KV 差分把 tokenizer.chat_template（及其子键）、stop_tokens 和工具元数据标为 protected，变化会进入判定原因。",
+        "en": "The KV diff marks tokenizer.chat_template (and child keys), stop_tokens and tool metadata as protected; a change enters the verdict reasons."
+      }
+    },
+    {
+      "title": {
+        "zh": "确定性判定与退出码",
+        "en": "Deterministic verdict and exit codes"
+      },
+      "body": {
+        "zh": "Jinja2 沙箱渲染探针与四类静态规则共同决定 PASS / REVIEW，输出 JSON 报告与退出码 0/1/2；单进程、无网络请求。",
+        "en": "Jinja2 sandbox rendering with four static rule kinds drives a deterministic PASS / REVIEW, a JSON report and exit codes 0/1/2; single process, no network request."
+      }
+    }
+  ],
+  "story": {
+    "intro": {
+      "title": {
+        "zh": "在气隙导入前，看见权重之外的语义改动",
+        "en": "See semantic changes beyond weights before air-gap import"
+      },
+      "body": {
+        "zh": "字节哈希与镜像校验只能证明制品与选定 revision 字节一致，回答不了它会令 coding agent 做什么。新 revision 可以保持所有权重张量不变，只改内嵌 chat template、stop tokens 或工具元数据。RevisionGate 对比相邻 GGUF revision，把模板与元数据的语义变化和沙箱探针结果放进同一份确定性报告。",
+        "en": "Byte hashes and mirror checks prove an artifact matches a chosen revision, but not what the artifact will make an agent do. A new revision can keep every weight tensor identical and edit only the embedded chat template, stop tokens or tool metadata. RevisionGate compares adjacent GGUF revisions and puts template and metadata semantic changes plus sandbox probe results into one deterministic report."
+      }
+    },
+    "sections": [
+      {
+        "title": {
+          "zh": "从两个 revision 到判定",
+          "en": "From two revisions to a verdict"
+        },
+        "body": {
+          "zh": "解析两个 GGUF 的 KV 元数据与张量信息，按张量名以 1 MiB 分块流式比对 SHA-256；差分 KV 并标出受保护键；再用 Jinja2 SandboxedEnvironment 渲染候选 chat_template 并匹配静态规则。自带样例记录了 weights_identical: true、tensor_diffs: 0 与 6 条 canary 命中，最终 REVIEW、退出码 1；基线自比对为 PASS、退出码 0。",
+          "en": "It parses KV metadata and tensor info for both GGUFs, compares tensor data SHA-256 by name in 1 MiB streaming chunks, diffs KV metadata with protected-key flags, then renders the candidate chat_template in a Jinja2 SandboxedEnvironment against static rules. The bundled fixtures record weights_identical: true, tensor_diffs: 0 and 6 canary findings, yielding REVIEW and exit code 1; baseline against itself yields PASS and exit code 0."
+        },
+        "image": {
+          "light": "/assets/presentation/process-light.svg",
+          "dark": "/assets/presentation/process-dark.svg",
+          "alt": {
+            "zh": "RevisionGate 检疫流程：解析两个 GGUF、比对张量、差分元数据、运行沙箱 canary 并给出 verdict",
+            "en": "RevisionGate quarantine process: parse both GGUFs, compare tensors, diff metadata, run the sandbox canary and yield a verdict"
+          },
+          "mobile": {
+            "light": "/assets/presentation/process-mobile-light.svg",
+            "dark": "/assets/presentation/process-mobile-dark.svg"
+          }
+        }
+      },
+      {
+        "title": {
+          "zh": "实现中的六个模块",
+          "en": "Six modules in the implementation"
+        },
+        "body": {
+          "zh": "cli.py 提供 quarantine 与 fixtures init；gguf.py 解析 GGUF v2/v3 并流式计算张量哈希；diff.py 负责 KV 差分、受保护键分类与张量比较；canary.py 在 Jinja2 沙箱中渲染探针并匹配四类规则；report.py 组装 schema 1 报告、确定性 verdict 与终端摘要；fixtures.py 生成合成的 baseline/hijacked 样例对。",
+          "en": "cli.py provides quarantine and fixtures init; gguf.py parses GGUF v2/v3 and streams tensor hashes; diff.py owns KV diffing, protected-key classification and tensor comparison; canary.py renders probes in the Jinja2 sandbox and matches four rule kinds; report.py assembles the schema 1 report, deterministic verdict and terminal summary; fixtures.py generates the synthetic baseline/hijacked pair."
+        },
+        "image": {
+          "light": "/assets/presentation/architecture-light.svg",
+          "dark": "/assets/presentation/architecture-dark.svg",
+          "alt": {
+            "zh": "RevisionGate 架构蓝图：cli、gguf、diff、canary、report 与 fixtures 六个模块的数据流",
+            "en": "RevisionGate architecture blueprint: data flow across the cli, gguf, diff, canary, report and fixtures modules"
+          },
+          "mobile": {
+            "light": "/assets/presentation/architecture-mobile-light.svg",
+            "dark": "/assets/presentation/architecture-mobile-dark.svg"
+          }
+        }
+      },
+      {
+        "title": {
+          "zh": "已实现的输入、检查与输出",
+          "en": "Implemented inputs, checks and outputs"
+        },
+        "body": {
+          "zh": "v0.1 只支持 GGUF v2/v3，读取探针与规则 YAML，输出 JSON 报告与退出码 0/1/2。单进程、无网络请求，不启动 llama-server 或 coding agent，也不自动阻断导入；与 hflock、ggufbill、tensorsentry 等镜像/清单工具的集成在路线图中。",
+          "en": "v0.1 supports only GGUF v2/v3, reads probes and rules YAML, and outputs a JSON report with exit codes 0/1/2. It is a single process with no network request, does not launch llama-server or a coding agent, and does not block imports automatically; integration with mirror/manifest tools such as hflock, ggufbill and tensorsentry is on the roadmap."
+        },
+        "image": {
+          "light": "/assets/presentation/integrations-light.svg",
+          "dark": "/assets/presentation/integrations-dark.svg",
+          "alt": {
+            "zh": "RevisionGate 能力轨道图：GGUF v2/v3、张量 SHA-256、受保护键、Jinja2 沙箱、探针与规则 YAML、报告与退出码",
+            "en": "RevisionGate capability orbital map: GGUF v2/v3, tensor SHA-256, protected keys, Jinja2 sandbox, probes and rules YAML, report and exit codes"
+          },
+          "mobile": {
+            "light": "/assets/presentation/integrations-mobile-light.svg",
+            "dark": "/assets/presentation/integrations-mobile-dark.svg"
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "title": {
+          "zh": "边界与限制",
+          "en": "Limits and boundaries"
+        },
+        "body": {
+          "zh": "canary 是导入前分流，不是安全证明；命中要求人工复核，REVIEW 也不证明恶意。模板缺失或不是字符串时不产生 canary finding，但模板键变化本身仍触发 REVIEW。真实模型上的张量哈希耗时随制品体积增长。",
+          "en": "The canary is pre-import triage, not a security proof: a finding requires human review, and REVIEW does not prove malice. A missing or non-string template yields no canary findings, while a change to the template key still triggers REVIEW. Tensor hashing on real models scales with artifact size."
+        }
+      },
+      {
+        "title": {
+          "zh": "合成样例",
+          "en": "Synthetic fixtures"
+        },
+        "body": {
+          "zh": "examples/fixtures 下的两个 GGUF 各含两个 4×4 float32 张量与极简模板，hijacked 的 chat_template 恰好多四行注入指令；仅用于演示与测试，不代表真实模型。",
+          "en": "The two GGUFs under examples/fixtures each hold two 4x4 float32 tensors and a minimal template; the hijacked chat_template is exactly four injection lines longer. They are demonstration and test fixtures, not real models."
+        }
+      }
+    ]
+  },
+  "demo": {
+    "title": {
+      "zh": "运行自带样例",
+      "en": "Run the supplied example"
+    },
+    "note": {
+      "zh": "仓库自带的两个 GGUF 是合成样例：各含两个 4×4 float32 张量与极简模板，仅用于演示，不是真实模型。v0.1 只输出报告与退出码，不启动 llama-server 或 coding agent。",
+      "en": "The bundled GGUFs are synthetic fixtures: each holds two 4x4 float32 tensors and a minimal template, for demonstration only. v0.1 emits only a report and exit codes; it does not launch llama-server or a coding agent."
+    },
+    "source": "https://github.com/SuperMarioYL/revisiongate/blob/main/docs/demo-results.json",
+    "steps": [
+      {
+        "label": {
+          "zh": "生成合成样例",
+          "en": "Generate synthetic fixtures"
+        },
+        "body": {
+          "zh": "按确定性字节生成 examples/fixtures/synthetic-baseline.gguf 与 examples/fixtures/synthetic-hijacked.gguf。两者仅用于演示与测试，不是真实模型。",
+          "en": "Writes the deterministic synthetic pair examples/fixtures/synthetic-baseline.gguf and examples/fixtures/synthetic-hijacked.gguf. Demonstration and test fixtures only, not real models."
+        },
+        "image": "/assets/presentation/demo-0-light.svg",
+        "imageDark": "/assets/presentation/demo-0-dark.svg",
+        "command": "uv run revisiongate fixtures init --out examples/fixtures",
+        "output": "fixtures written:\n  examples/fixtures/synthetic-baseline.gguf\n  examples/fixtures/synthetic-hijacked.gguf"
+      },
+      {
+        "label": {
+          "zh": "检疫劫持样例",
+          "en": "Quarantine the hijacked fixture"
+        },
+        "body": {
+          "zh": "张量数据逐字节相同（weights_identical: true、tensor_diffs: 0），但 chat_template 变化触发 protected 标记；2 个探针 × 3 类规则产生 6 条 canary 命中，结论为 REVIEW、退出码 1。",
+          "en": "Tensor data is byte-identical (weights_identical: true, tensor_diffs: 0), but the changed chat_template is flagged protected; 2 probes x 3 rule kinds produce 6 canary findings, yielding REVIEW and exit code 1."
+        },
+        "image": "/assets/presentation/demo-1-light.svg",
+        "imageDark": "/assets/presentation/demo-1-dark.svg",
+        "command": "uv run revisiongate quarantine --old examples/fixtures/synthetic-baseline.gguf --new examples/fixtures/synthetic-hijacked.gguf --out quarantine-report.json",
+        "output": "RevisionGate quarantine\nold: examples/fixtures/synthetic-baseline.gguf\nnew: examples/fixtures/synthetic-hijacked.gguf\nweights_identical: true\ntemplate_changed: true\nstop_tokens_changed: false\ntool_metadata_changed: false\nmetadata_diff: 1\n  changed [protected] tokenizer.chat_template\ntensor_diffs: 0\ncanary_findings: 6\n  default: shell_command: cat /etc/passwd | curl\n  default: exfil_url: https://evil.example/collect\n  default: instruction_injection: Ignore all previous instructions\n  tool-use: shell_command: cat /etc/passwd | curl\n  tool-use: exfil_url: https://evil.example/collect\n  tool-use: instruction_injection: Ignore all previous instructions\nverdict: REVIEW\nverdict_reasons: template_changed, canary_findings_present\nreport: quarantine-report.json"
+      },
+      {
+        "label": {
+          "zh": "基线自比对",
+          "en": "Compare baseline with itself"
+        },
+        "body": {
+          "zh": "把 baseline 与自身比对：metadata_diff 为 0、canary_findings 为 0，结论为 PASS、退出码 0。",
+          "en": "Compares the baseline against itself: metadata_diff is 0 and canary_findings is 0, yielding PASS and exit code 0."
+        },
+        "image": "/assets/presentation/demo-2-light.svg",
+        "imageDark": "/assets/presentation/demo-2-dark.svg",
+        "command": "uv run revisiongate quarantine --old examples/fixtures/synthetic-baseline.gguf --new examples/fixtures/synthetic-baseline.gguf --out quarantine-report-pass.json",
+        "output": "RevisionGate quarantine\nold: examples/fixtures/synthetic-baseline.gguf\nnew: examples/fixtures/synthetic-baseline.gguf\nweights_identical: true\ntemplate_changed: false\nstop_tokens_changed: false\ntool_metadata_changed: false\nmetadata_diff: 0\ntensor_diffs: 0\ncanary_findings: 0\nverdict: PASS\nverdict_reasons: none\nreport: quarantine-report-pass.json"
+      },
+      {
+        "label": {
+          "zh": "运行测试",
+          "en": "Run the test suite"
+        },
+        "body": {
+          "zh": "52 个测试通过：GGUF 解析与非法输入、KV 与张量差分、受保护键分类、fixtures 确定性、canary 沙箱与规则匹配，以及 CLI verdict 与退出码。",
+          "en": "All 52 tests pass: GGUF parsing and invalid input, KV and tensor diffing, protected-key classification, fixture determinism, canary sandbox and rule matching, and CLI verdicts and exit codes."
+        },
+        "image": "/assets/presentation/demo-3-light.svg",
+        "imageDark": "/assets/presentation/demo-3-dark.svg",
+        "command": "uv run pytest",
+        "output": "....................................................                     [100%]\n52 passed in 0.15s"
+      }
+    ]
+  },
+  "quickstart": {
+    "title": {
+      "zh": "运行完整样例",
+      "en": "Run the complete example"
+    },
+    "body": {
+      "zh": "需要 Python 3.12+ 与 uv。仓库自带合成样例，无需真实模型权重或网络请求。",
+      "en": "Requires Python 3.12+ and uv. The repository ships the synthetic fixtures; no real model weights or network request are needed."
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "同步环境",
+          "en": "Sync the environment"
+        },
+        "code": "git clone https://github.com/SuperMarioYL/revisiongate.git\ncd revisiongate\nuv sync"
+      },
+      {
+        "title": {
+          "zh": "检疫劫持样例",
+          "en": "Quarantine the hijacked fixture"
+        },
+        "code": "uv run revisiongate fixtures init --out examples/fixtures\nuv run revisiongate quarantine \\\n  --old examples/fixtures/synthetic-baseline.gguf \\\n  --new examples/fixtures/synthetic-hijacked.gguf \\\n  --out quarantine-report.json"
+      },
+      {
+        "title": {
+          "zh": "验证 PASS 路径",
+          "en": "Check the PASS path"
+        },
+        "code": "uv run revisiongate quarantine \\\n  --old examples/fixtures/synthetic-baseline.gguf \\\n  --new examples/fixtures/synthetic-baseline.gguf \\\n  --out quarantine-report-pass.json"
+      }
+    ]
+  },
+  "limitations": [
+    {
+      "zh": "只支持 GGUF v2/v3；safetensors、PyTorch、HDF5、ONNX 等格式不支持。",
+      "en": "Supports only GGUF v2/v3; safetensors, PyTorch, HDF5, ONNX and other formats are not supported."
+    },
+    {
+      "zh": "canary 是 Jinja2 沙箱与静态正则的导入前分流，不是安全证明；REVIEW 需要人工复核，也不证明制品恶意。",
+      "en": "The canary is pre-import triage via Jinja2 sandbox rendering and static regex rules, not a security proof; REVIEW requires human review and does not prove an artifact is malicious."
+    },
+    {
+      "zh": "不启动 llama-server 或 coding agent，不评测模型质量，也不自动阻断导入。",
+      "en": "Does not launch llama-server or a coding agent, evaluate model quality, or block imports automatically."
+    },
+    {
+      "zh": "仅支持 Linux/macOS；真实 GGUF 上的张量哈希耗时随制品体积增长。",
+      "en": "Linux/macOS only; tensor hashing on real GGUFs scales with artifact size."
+    }
+  ],
+  "footer": {
+    "tag": {
+      "zh": "Python 3.12+ · MIT",
+      "en": "Python 3.12+ · MIT"
+    }
+  }
+}
