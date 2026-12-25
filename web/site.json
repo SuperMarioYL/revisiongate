@@ -1,6 +1,7 @@
 {
   "schema": 3,
   "name": "RevisionGate",
+  "host": "revisiongate.lei6393.com",
   "github": "https://github.com/SuperMarioYL/revisiongate",
   "palette": "auto",
   "lang": {
