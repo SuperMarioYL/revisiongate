@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "revisiongate"
+version = "0.1.0"
+description = "Quarantine gate for GGUF model revisions: metadata and chat-template diff, tensor byte-hash comparison and Jinja2 sandbox canary checks before air-gapped import."
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "SuperMarioYL" }]
+keywords = ["gguf", "model-security", "supply-chain", "llm", "cli"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Information Technology",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+]
+dependencies = [
+  "typer>=0.12",
+  "jinja2>=3.1",
+  "pyyaml>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/SuperMarioYL/revisiongate"
+Repository = "https://github.com/SuperMarioYL/revisiongate"
+Issues = "https://github.com/SuperMarioYL/revisiongate/issues"
+
+[project.scripts]
+revisiongate = "revisiongate.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/revisiongate"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
